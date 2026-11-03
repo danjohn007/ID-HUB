@@ -16,6 +16,12 @@ use Illuminate\Support\Facades\Http;
  */
 class MetaTemplates
 {
+    public const IDHUB_TEMPLATE_NAME = 'idhub_plantilla';
+
+    public const IDHUB_TEMPLATE_LANGUAGE = 'es_MX';
+
+    public const IDHUB_TEMPLATE_BODY = 'Hola {nombre}, tu pago está pendiente. Saldo: {saldo}. Evita la suspensión pagando aquí: https://id-hub.digital/pagar/AB12CD34';
+
     /** Nombre sugerido en Meta por evento (minúsculas, números y guion bajo). */
     public const NAMES = [
         'reminder' => 'recordatorio_pago',

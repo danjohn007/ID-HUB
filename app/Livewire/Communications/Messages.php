@@ -13,6 +13,7 @@ use App\Services\Messaging\CampaignService;
 use App\Services\Messaging\DefaultTemplates;
 use App\Services\Messaging\MessageCatalog;
 use App\Services\Messaging\MessageService;
+use App\Services\Messaging\MetaTemplates;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -148,12 +149,34 @@ class Messages extends Component
 
     public function updatedCompose($value, $key): void
     {
+        if ($key === 'channel' && $this->compose['mode'] === 'meta_template'
+            && ($value !== 'whatsapp' || $this->whatsappProvider() !== 'meta')) {
+            $this->compose['mode'] = 'template';
+            $this->loadTemplate();
+
+            return;
+        }
         if (in_array($key, ['event', 'channel', 'mode']) && $this->compose['mode'] === 'template') {
             $this->loadTemplate();
         }
         if ($key === 'mode' && $value === 'free') {
             $this->compose['body'] = '';
         }
+    }
+
+    public function selectMetaTemplate(): void
+    {
+        if ($this->compose['channel'] !== 'whatsapp' || $this->whatsappProvider() !== 'meta') {
+            $this->addError('compose.channel', 'La plantilla idhub_plantilla requiere WhatsApp con el proveedor Meta.');
+
+            return;
+        }
+
+        $this->compose['mode'] = 'meta_template';
+        $this->compose['event'] = 'pending';
+        $this->compose['subject'] = '';
+        $this->compose['body'] = MetaTemplates::IDHUB_TEMPLATE_BODY;
+        $this->resetValidation();
     }
 
     protected function loadTemplate(): void
@@ -170,16 +193,29 @@ class Messages extends Component
 
     public function send(MessageService $messages): void
     {
+        if (($this->compose['mode'] ?? null) === 'meta_template') {
+            if ($this->compose['channel'] !== 'whatsapp' || $this->whatsappProvider() !== 'meta') {
+                $this->addError('compose.channel', 'La plantilla idhub_plantilla requiere WhatsApp con el proveedor Meta.');
+
+                return;
+            }
+
+            $this->compose['event'] = 'pending';
+            $this->compose['body'] = MetaTemplates::IDHUB_TEMPLATE_BODY;
+        }
+
         $this->validate([
             'compose.client_id' => 'required|integer',
             'compose.channel' => 'required|in:'.implode(',', array_keys(config('wisp.channels'))),
+            'compose.mode' => 'required|in:template,meta_template,free',
             'compose.body' => 'required|string|max:1600',
             'compose.subject' => 'nullable|string|max:150',
         ], [], ['compose.client_id' => 'cliente', 'compose.body' => 'mensaje', 'compose.channel' => 'canal']);
 
         $client = Client::with(['plan', 'zone'])->findOrFail($this->compose['client_id']);
-        $event = $this->compose['mode'] === 'template' ? $this->compose['event'] : 'manual';
-        $count = $this->queueFor($messages, $client, $this->compose['channel'], $this->compose['body'], $this->compose['subject'] ?: null, $event);
+        $event = in_array($this->compose['mode'], ['template', 'meta_template'], true) ? $this->compose['event'] : 'manual';
+        $providerTemplate = $this->compose['mode'] === 'meta_template' ? MetaTemplates::IDHUB_TEMPLATE_NAME : null;
+        $count = $this->queueFor($messages, $client, $this->compose['channel'], $this->compose['body'], $this->compose['subject'] ?: null, $event, $providerTemplate);
         if ($count === 0) {
             $this->addError('compose.channel', 'El cliente no tiene dato de contacto para este canal.');
 
@@ -190,7 +226,7 @@ class Messages extends Component
     }
 
     /** Renderiza y encola para todos los destinos del cliente en el canal. */
-    protected function queueFor(MessageService $messages, Client $client, string $channel, string $text, ?string $subject, string $event): int
+    protected function queueFor(MessageService $messages, Client $client, string $channel, string $text, ?string $subject, string $event, ?string $providerTemplate = null): int
     {
         $destinations = $this->destinations($messages, $client, $channel);
         if (! $destinations) {
@@ -202,8 +238,16 @@ class Messages extends Component
         }
         $vars['descripcion'] ??= '';
         $body = $messages->render($text, $vars);
+        $meta = $channel === 'whatsapp' && $providerTemplate
+            ? $messages->templateMeta(
+                $providerTemplate,
+                $text,
+                $vars,
+                $providerTemplate === MetaTemplates::IDHUB_TEMPLATE_NAME ? MetaTemplates::IDHUB_TEMPLATE_LANGUAGE : null
+            )
+            : null;
         foreach ($destinations as $to) {
-            $messages->queue($client->tenant, $channel, $to, $body, $subject ? $messages->render($subject, $vars) : tenant()->name, $client, $event);
+            $messages->queue($client->tenant, $channel, $to, $body, $subject ? $messages->render($subject, $vars) : tenant()->name, $client, $event, null, $meta);
         }
 
         return count($destinations);
@@ -279,6 +323,7 @@ class Messages extends Component
                 ? Client::query()->search($this->clientSearch)->orderBy('code')->limit(8)->get() : collect(),
             'previewClient' => $previewClient,
             'preview' => $preview,
+            'metaTemplateAvailable' => $this->whatsappProvider() === 'meta',
             'chatClient' => $chatClient,
             'chat' => $chatClient ? Message::query()->where('client_id', $chatClient->id)->latest()->limit(80)->get()->reverse()->values() : collect(),
             'events' => MessageCatalog::events(),

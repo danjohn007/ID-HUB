@@ -7,6 +7,7 @@ use App\Models\Message;
 use App\Models\NotificationTemplate;
 use App\Models\Tenant;
 use App\Services\Messaging\MessageService;
+use App\Services\Messaging\MetaTemplates;
 use App\Support\TenantContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -66,6 +67,42 @@ class MetaWhatsAppTest extends TestCase
         app(MessageService::class)->queue($this->tenant, 'whatsapp', '+524461209731', 'Hola, ¿cómo va tu servicio?');
 
         Http::assertSent(fn (HttpRequest $r) => $r['type'] === 'text' && $r['text']['body'] === 'Hola, ¿cómo va tu servicio?');
+    }
+
+    public function test_message_composer_sends_the_idhub_meta_template_with_name_and_balance(): void
+    {
+        $this->fakeMeta();
+        $settings = $this->tenant->settingsFor('messaging');
+        $settings['whatsapp_language'] = 'en_US';
+        $this->tenant->putSettings('messaging', $settings);
+        $client = Client::create([
+            'tenant_id' => $this->tenant->id, 'code' => '2037', 'first_name' => 'Miguel',
+            'phone' => '446 120 9731', 'balance' => 3500,
+        ]);
+
+        \Livewire\Livewire::test(\App\Livewire\Communications\Messages::class)
+            ->call('openCompose', $client->id)
+            ->assertSee('idhub_plantilla')
+            ->call('selectMetaTemplate')
+            ->assertSet('compose.mode', 'meta_template')
+            ->assertSet('compose.body', MetaTemplates::IDHUB_TEMPLATE_BODY)
+            ->call('send')
+            ->assertHasNoErrors();
+
+        $message = Message::where('client_id', $client->id)->sole();
+        $this->assertSame('pending', $message->event);
+        $this->assertSame('idhub_plantilla', $message->meta['template']);
+        $this->assertSame(['1' => 'Miguel', '2' => money(3500)], $message->meta['variables']);
+        $this->assertSame(
+            'Hola Miguel, tu pago está pendiente. Saldo: '.money(3500).'. Evita la suspensión pagando aquí: https://id-hub.digital/pagar/AB12CD34',
+            $message->body
+        );
+
+        Http::assertSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/1234567890/messages')
+            && $r['to'] === '524461209731' && $r['type'] === 'template'
+            && $r['template']['name'] === 'idhub_plantilla'
+            && $r['template']['language']['code'] === 'es_MX'
+            && array_column($r['template']['components'][0]['parameters'], 'text') === ['Miguel', money(3500)]);
     }
 
     public function test_meta_errors_are_explained(): void

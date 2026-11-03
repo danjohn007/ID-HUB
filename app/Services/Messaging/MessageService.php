@@ -130,7 +130,7 @@ class MessageService
      * (recordatorio_pago) o Content SID de Twilio (HX...), con sus variables {{1}}, {{2}}...
      * WhatsApp rechaza variables vacías o con saltos de línea: un valor vacío se manda como "-".
      */
-    public function templateMeta(?string $template, string $raw, array $vars): ?array
+    public function templateMeta(?string $template, string $raw, array $vars, ?string $language = null): ?array
     {
         if (! $template) {
             return null;
@@ -141,7 +141,7 @@ class MessageService
             $variables[(string) ($i + 1)] = $value === '' ? '-' : $value;
         }
 
-        return ['template' => $template, 'variables' => $variables];
+        return ['template' => $template, 'variables' => $variables] + ($language ? ['language' => $language] : []);
     }
 
     /** Nombre de plantilla de Meta: minúsculas, números y guion bajo. */
@@ -246,7 +246,7 @@ class MessageService
             $parameters = array_map(fn ($v) => ['type' => 'text', 'text' => (string) $v], array_values($m->meta['variables'] ?? []));
             $payload += ['type' => 'template', 'template' => array_filter([
                 'name' => $template,
-                'language' => ['code' => $cfg['whatsapp_language'] ?? 'es_MX'],
+                'language' => ['code' => $m->meta['language'] ?? $cfg['whatsapp_language'] ?? 'es_MX'],
                 'components' => $parameters ? [['type' => 'body', 'parameters' => $parameters]] : null,
             ])];
         } else {

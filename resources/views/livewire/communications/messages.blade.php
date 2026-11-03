@@ -276,28 +276,35 @@
                     <x-ui.select label="Canal" wire:model.live="compose.channel" :options="$channels" />
                     <div>
                         <label class="form-label">Contenido</label>
-                        <div class="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+                        <div @class(['grid gap-1 rounded-lg bg-slate-100 p-1', 'grid-cols-3' => $metaTemplateAvailable && $compose['channel'] === 'whatsapp', 'grid-cols-2' => ! ($metaTemplateAvailable && $compose['channel'] === 'whatsapp')])>
                             @foreach (['template' => 'Plantilla', 'free' => 'Texto libre'] as $k => $l)
                                 <button type="button" wire:click="$set('compose.mode', '{{ $k }}')" @class(['rounded-md px-2 py-1.5 text-xs font-semibold transition', 'bg-white text-navy-900 shadow-xs' => $compose['mode'] === $k, 'text-slate-500 hover:text-slate-700' => $compose['mode'] !== $k])>{{ $l }}</button>
                             @endforeach
+                            @if ($metaTemplateAvailable && $compose['channel'] === 'whatsapp')
+                                <button type="button" wire:click="selectMetaTemplate" @class(['rounded-md px-2 py-1.5 text-xs font-semibold transition', 'bg-white text-navy-900 shadow-xs' => $compose['mode'] === 'meta_template', 'text-slate-500 hover:text-slate-700' => $compose['mode'] !== 'meta_template'])>idhub_plantilla</button>
+                            @endif
                         </div>
                     </div>
                 </div>
 
                 @if ($compose['mode'] === 'template')
                     <x-ui.select label="Plantilla (evento)" wire:model.live="compose.event" :options="config('wisp.message_events')" hint="Se carga el texto de la plantilla del WISP; puedes ajustarlo antes de enviar." />
+                @elseif ($compose['mode'] === 'meta_template')
+                    <p class="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-800">Se enviará con la plantilla aprobada <span class="font-semibold">{{ \App\Services\Messaging\MetaTemplates::IDHUB_TEMPLATE_NAME }}</span> de Meta, las variables de nombre y saldo y la URL fija definida en ella.</p>
                 @endif
                 @if (in_array($compose['channel'], ['email', 'push']))
                     <x-ui.input label="Asunto / título" wire:model.live.debounce.400ms="compose.subject" maxlength="150" />
                 @endif
 
                 <div x-data="{ insert(v) { const t = this.$refs.body; const s = t.selectionStart ?? t.value.length; t.setRangeText(v, s, t.selectionEnd ?? s, 'end'); t.dispatchEvent(new Event('input')); t.focus(); } }">
-                    <x-ui.textarea label="Mensaje" wire:model.live.debounce.400ms="compose.body" x-ref="body" rows="5" maxlength="1600" required />
-                    <div class="mt-2 flex flex-wrap gap-1">
-                        @foreach (\App\Models\NotificationTemplate::VARIABLES as $v)
-                            <button type="button" @click="insert('{{ $v }}')" class="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-2xs text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100">{{ $v }}</button>
-                        @endforeach
-                    </div>
+                    <x-ui.textarea label="Mensaje" wire:model.live.debounce.400ms="compose.body" x-ref="body" rows="5" maxlength="1600" required :readonly="$compose['mode'] === 'meta_template'" />
+                    @if ($compose['mode'] !== 'meta_template')
+                        <div class="mt-2 flex flex-wrap gap-1">
+                            @foreach (\App\Models\NotificationTemplate::VARIABLES as $v)
+                                <button type="button" @click="insert('{{ $v }}')" class="rounded-md bg-brand-50 px-1.5 py-0.5 font-mono text-2xs text-brand-700 ring-1 ring-brand-100 hover:bg-brand-100">{{ $v }}</button>
+                            @endforeach
+                        </div>
+                    @endif
                 </div>
             </div>
 
