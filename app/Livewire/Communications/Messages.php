@@ -164,6 +164,11 @@ class Messages extends Component
         }
     }
 
+    protected function whatsappProvider(): string
+    {
+        return (string) tenant()->setting('messaging.whatsapp_provider', 'simulated');
+    }
+
     public function selectMetaTemplate(): void
     {
         if ($this->compose['channel'] !== 'whatsapp' || $this->whatsappProvider() !== 'meta') {
