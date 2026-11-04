@@ -42,6 +42,9 @@ class Launch {
     return uri.replace(queryParameters: q).toString();
   }
 
+  /// Abre una página web en el navegador del teléfono.
+  static Future<void> web(BuildContext context, String url) => _open(context, url);
+
   static String _digits(String s) => s.replaceAll(RegExp(r'[^0-9+]'), '').replaceFirst('+', '');
 
   static Future<void> _open(BuildContext context, String? url) async {

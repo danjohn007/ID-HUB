@@ -1,4 +1,4 @@
-package mx.impactosdigitales.wispcontrol_campo
+package mx.impactosdigitales.idhubcampo
 
 import android.app.NotificationChannel
 import android.app.NotificationManager

@@ -19,7 +19,7 @@ jobs:
       run:
         working-directory: mobile/campo
     env:
-      BUNDLE_ID: mx.impactosdigitales.wispcontrolcampo
+      BUNDLE_ID: mx.impactosdigitales.idhubcampo
       # Llave de la API de App Store Connect (rol Admin) y llave privada del certificado de distribución.
       APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}

@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../brand.dart';
+import '../config.dart';
 import '../core/api.dart';
+import '../core/launch.dart';
 import '../core/session.dart';
 import '../motion.dart';
 import '../theme.dart';
@@ -363,6 +365,17 @@ class _LoginScreenState extends State<LoginScreen> with TickerProviderStateMixin
                 _stagger(1, Shake(trigger: _shakes, child: _card(session, brand))),
                 const SizedBox(height: 18),
                 _stagger(2, _ServerChip(host: Uri.tryParse(session.server)?.host ?? session.server, onTap: _editServer)),
+                const SizedBox(height: 6),
+                _stagger(
+                  3,
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Launch.web(context, AppConfig.privacyUrl),
+                      style: TextButton.styleFrom(foregroundColor: AppColors.navy200),
+                      child: const Text('Aviso de privacidad', style: TextStyle(fontSize: 13, decoration: TextDecoration.underline, decorationColor: AppColors.navy200)),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

@@ -163,7 +163,7 @@ Se compila y se sube sin Mac con el workflow de GitHub `.github/workflows/ios.ym
 
 1. Cuenta del **Apple Developer Program** (99 USD al año) en [developer.apple.com](https://developer.apple.com/programs/).
 2. developer.apple.com → *Certificates, IDs & Profiles* → *Identifiers* → **+** → *App IDs* → *App*: Bundle ID explícito
-   `mx.impactosdigitales.wispcontrolcampo` y marca **Push Notifications**.
+   `mx.impactosdigitales.idhubcampo` y marca **Push Notifications**.
 3. [App Store Connect](https://appstoreconnect.apple.com) → *Apps* → **+** → *Nueva app*: iOS, nombre `ID-Hub Campo`,
    idioma Español (México), el Bundle ID anterior y un SKU (p. ej. `idhub-campo`).
 4. App Store Connect → *Usuarios y acceso* → *Integraciones* → *API de App Store Connect* → **Generar llave** con
@@ -191,6 +191,39 @@ Se compila y se sube sin Mac con el workflow de GitHub `.github/workflows/ios.ym
 Sin los pasos 4 y 5 de *Notificaciones push* la app funciona igual en iPhone, sólo sin push.
 
 La prueba de push de **Comunicación → Plantillas** llega a los teléfonos donde tu usuario inició sesión en la app de campo.
+
+## Publicar la app de campo en App Store y Google Play
+
+Identificador en las dos tiendas: `mx.impactosdigitales.idhubcampo`. Aviso de privacidad: `https://id-hub.digital/privacidad`.
+
+Para ambas, crea en el panel un **WISP de demostración** con un usuario técnico/cobrador y datos de ejemplo: los
+revisores de Apple y Google lo necesitan para entrar a la app.
+
+**App Store** (después de que el build esté en TestFlight):
+1. App Store Connect → la app → *Información de la app*: categoría **Negocios**; URL de política de privacidad.
+2. *Privacidad de la app*: declara ubicación precisa, fotos, nombre, correo, teléfono, identificadores de dispositivo
+   (token push) y contenido del usuario (firmas, notas); uso "Funcionalidad de la app", vinculados al usuario, sin
+   rastreo publicitario.
+3. Versión: capturas de iPhone de 6.9" (1320 × 2868), descripción, palabras clave, URL de soporte
+   (`https://id-hub.digital`), el build de TestFlight y, en *Información para la revisión*, el usuario y la contraseña
+   de demostración más una nota: "Herramienta de trabajo para técnicos y cobradores de proveedores de internet que usan
+   ID-Hub; las cuentas las crea cada empresa desde el panel web".
+4. *Enviar a revisión*. Si Apple la rechaza por ser sólo para empleados, pide la distribución **Unlisted** (no
+   aparece en búsquedas; se instala con el enlace).
+
+**Google Play**:
+1. Cuenta en [play.google.com/console](https://play.google.com/console) (25 USD). Si es cuenta **personal** nueva,
+   Google exige una prueba cerrada con 12 probadores durante 14 días antes de producción; una cuenta de
+   **organización** (pide D-U-N-S) no.
+2. Configura los secretos `ANDROID_KEYSTORE_*` (ver `mobile/campo/README.md` → *Firma de Android*) y corre
+   *Actions* → **APK app de campo**: descarga el artefacto `idhub-campo-aab`.
+3. *Crear app* → nombre `ID-Hub Campo`, español (México), app, gratis. Acepta **Firma de apps de Play** (tu llave
+   queda como llave de subida).
+4. *Contenido de la app*: política de privacidad; *Acceso a la app* → usuario y contraseña de demostración;
+   *Seguridad de los datos* (ubicación precisa, fotos, nombre, correo, teléfono, IDs de dispositivo; cifrados en
+   tránsito; se pueden borrar a solicitud); clasificación de contenido; público objetivo **18+**; sin anuncios.
+5. *Pruebas* → prueba interna o cerrada → sube el `.aab`. Cada envío necesita un número mayor después del `+` en
+   `version` de `mobile/campo/pubspec.yaml`.
 
 ## Variables nuevas del `.env` (opcionales)
 

@@ -716,6 +716,7 @@
                     <li><a href="{{ route('login') }}" class="transition hover:text-white">Iniciar sesión</a></li>
                     <li><a href="#demo" data-demo class="transition hover:text-white">Agenda una demo</a></li>
                     <li><a href="{{ url('/api/docs') }}" class="transition hover:text-white">Documentación de la API</a></li>
+                    <li><a href="{{ route('privacy') }}" class="transition hover:text-white">Aviso de privacidad</a></li>
                 </ul>
             </div>
         </div>

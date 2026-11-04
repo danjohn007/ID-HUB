@@ -72,4 +72,10 @@ class LandingTest extends TestCase
         $this->postJson(route('demo.request'), ['name' => '', 'email' => 'x'])->assertStatus(422)->assertJsonValidationErrors(['name', 'email']);
         $this->postJson(route('demo.request'), ['name' => 'Bot', 'email' => 'bot@x.com', 'website' => 'spam'])->assertStatus(422);
     }
+
+    public function test_privacy_policy_is_public(): void
+    {
+        $this->get('/privacidad')->assertOk()->assertSee('Aviso de privacidad')->assertSee('Campo');
+        $this->get('/')->assertSee(route('privacy'));
+    }
 }

@@ -111,6 +111,20 @@ con la llave de depuración (sirve para instalar el APK a mano, **no** para Goog
 
 3. `flutter build appbundle --release ...` ya sale firmado con esa llave.
 
+La llave **ya existe** (creada el 2026-11-04): `android/app/idhub-campo.jks` + `android/key.properties`, sólo en la
+computadora de desarrollo. Guarda una copia de ambos archivos fuera de esta carpeta (gestor de contraseñas o USB):
+si se pierden ya no se pueden publicar actualizaciones en Google Play.
+
+**Firma en GitHub** (para que el workflow *APK app de campo* firme y genere también el `.aab` de Google Play):
+*Settings* → *Secrets and variables* → *Actions* → **New repository secret**:
+
+| Secreto | Valor |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | El keystore en base64: en Git Bash, `base64 -w0 android/app/idhub-campo.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | El valor de `storePassword` en `android/key.properties` |
+
+Sin esos secretos el workflow sigue generando el APK, pero firmado con la llave de depuración y sin `.aab`.
+
 ### iPhone (TestFlight)
 
 No hace falta una Mac: el workflow `.github/workflows/ios.yml` compila en una Mac de GitHub, firma con la llave de
@@ -121,9 +135,10 @@ Con una Mac también se puede compilar a mano: `flutter build ipa --release --da
 El proyecto pide iOS 15+ (mínimo de Firebase) y es sólo para iPhone (en iPad abre en modo iPhone).
 
 **Antes de publicar en Play Store / App Store:**
-- Identificadores: Android `applicationId = mx.impactosdigitales.wispcontrol_campo`; iOS
-  `PRODUCT_BUNDLE_IDENTIFIER = mx.impactosdigitales.wispcontrolcampo` (los bundle id de iOS no admiten "_").
-  No cambiarlos después de publicar.
+- Identificador (Android `applicationId` e iOS `PRODUCT_BUNDLE_IDENTIFIER`): `mx.impactosdigitales.idhubcampo`.
+  No cambiarlo después de publicar. (Hasta la 1.2.0 el APK usaba `mx.impactosdigitales.wispcontrol_campo`: esa app
+  instalada no se actualiza con la nueva; hay que desinstalarla.)
+- Aviso de privacidad: `https://id-hub.digital/privacidad` (se abre desde el login y desde *Más* en la app).
 - Versión: `version` en `pubspec.yaml` (nombre+código, p. ej. `1.1.0+2`); subir el código en cada envío.
 - Ícono y nombre de la app (`android:label`, `CFBundleDisplayName`).
 - El mapa usa mosaicos de OpenStreetMap: para muchos usuarios conviene un proveedor con API key (MapTiler, Mapbox…)

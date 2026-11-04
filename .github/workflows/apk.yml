@@ -1,6 +1,9 @@
 # Compila el APK de la app de campo (mobile/campo) en GitHub.
-# Avance y descarga: pestaña "Actions" del repositorio → "APK app de campo" → artefacto "idhub-campo-apk".
+# Avance y descarga: pestaña "Actions" del repositorio → "APK app de campo" → artefactos "idhub-campo-apk" y,
+# si la llave de firma está configurada, "idhub-campo-aab" (el que se sube a Google Play).
 # Se ejecuta al hacer push con cambios en mobile/campo, o a mano con el botón "Run workflow".
+# Firma: secretos ANDROID_KEYSTORE_BASE64 y ANDROID_KEYSTORE_PASSWORD (ver mobile/campo/README.md → "Firma de Android").
+# Sin ellos el APK sale firmado con la llave de depuración (sirve para instalar a mano, no para Google Play).
 name: APK app de campo
 
 on:
@@ -37,6 +40,24 @@ jobs:
 
       - run: flutter pub get
 
+      - name: Llave de firma de Android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Sin secretos ANDROID_KEYSTORE_*: el APK sale con la llave de depuración y no se genera el AAB para Google Play."
+            exit 0
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/idhub-campo.jks
+          {
+            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyPassword=$ANDROID_KEYSTORE_PASSWORD"
+            echo "keyAlias=idhub-campo"
+            echo "storeFile=idhub-campo.jks"
+          } > android/key.properties
+          echo "SIGNED=1" >> "$GITHUB_ENV"
+
       - name: Compilar APK
         env:
           API_URL: ${{ github.event.inputs.api_url || vars.API_URL }}
@@ -51,4 +72,23 @@ jobs:
         with:
           name: idhub-campo-apk
           path: mobile/campo/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      # Google Play: el código de versión es el número después del "+" en pubspec.yaml; súbelo en cada envío.
+      - name: Compilar AAB (Google Play)
+        if: env.SIGNED == '1'
+        env:
+          API_URL: ${{ github.event.inputs.api_url || vars.API_URL }}
+        run: |
+          if [ -n "$API_URL" ]; then
+            flutter build appbundle --release --dart-define=API_URL="$API_URL"
+          else
+            flutter build appbundle --release
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: env.SIGNED == '1'
+        with:
+          name: idhub-campo-aab
+          path: mobile/campo/build/app/outputs/bundle/release/app-release.aab
           retention-days: 30

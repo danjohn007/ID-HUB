@@ -14,6 +14,9 @@ class AppConfig {
 
   static const apiPrefix = '/api/v1';
 
+  /// Aviso de privacidad (App Store y Google Play piden poder abrirlo desde la app).
+  static const privacyUrl = '$defaultServer/privacidad';
+
   /// Color de marca por defecto (se reemplaza por el color del WISP al iniciar sesión).
   static const brandColor = 0xFF1A7FF5;
 

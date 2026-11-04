@@ -20,7 +20,7 @@ if (hasReleaseKey) {
 }
 
 android {
-    namespace = "mx.impactosdigitales.wispcontrol_campo"
+    namespace = "mx.impactosdigitales.idhubcampo"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -34,9 +34,9 @@ android {
     }
 
     defaultConfig {
-        // Android admite "_" en el applicationId; iOS no, por eso su bundle id es mx.impactosdigitales.wispcontrolcampo.
+        // Mismo identificador en Android (applicationId) e iOS (PRODUCT_BUNDLE_IDENTIFIER).
         // No cambiarlo después de publicar: Google Play identifica la app con este valor.
-        applicationId = "mx.impactosdigitales.wispcontrol_campo"
+        applicationId = "mx.impactosdigitales.idhubcampo"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

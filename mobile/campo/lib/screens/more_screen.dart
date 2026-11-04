@@ -5,6 +5,7 @@ import '../brand.dart';
 import '../config.dart';
 import '../core/format.dart';
 import '../core/geo.dart';
+import '../core/launch.dart';
 import '../core/session.dart';
 import '../motion.dart';
 import '../theme.dart';
@@ -150,6 +151,12 @@ class MoreScreen extends StatelessWidget {
                 color: AppColors.slate,
                 label: 'Servidor',
                 trailing: Text(Uri.tryParse(session.server)?.host ?? '', style: const TextStyle(color: AppColors.slate, fontSize: 13)),
+              ),
+              _Item(
+                icon: Icons.privacy_tip_rounded,
+                color: AppColors.slate,
+                label: 'Aviso de privacidad',
+                onTap: () => Launch.web(context, AppConfig.privacyUrl),
               ),
               const _Item(icon: Icons.info_rounded, color: AppColors.slate, label: 'Versión', trailing: Text('${AppConfig.appName} 1.0.0', style: TextStyle(color: AppColors.slate, fontSize: 13))),
             ]),

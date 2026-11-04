@@ -338,7 +338,7 @@ class _RouteMap extends StatelessWidget {
             FlutterMap(
               options: options,
               children: [
-                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'mx.impactosdigitales.wispcontrol_campo'),
+                TileLayer(urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', userAgentPackageName: 'mx.impactosdigitales.idhubcampo'),
                 if (routed.length > 1)
                   PolylineLayer(polylines: [
                     Polyline(points: points, color: Colors.white, strokeWidth: 8),
