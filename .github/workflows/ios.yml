@@ -26,13 +26,14 @@ jobs:
       APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
       CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
     steps:
+      # Primero el código: los pasos corren dentro de mobile/campo, que no existe antes del checkout.
+      - uses: actions/checkout@v4
+
       - name: Revisar secretos de Apple
         run: |
           for v in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
             if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v (ver docs/DESPLIEGUE.md → App de campo en iPhone)"; exit 1; fi
           done
-
-      - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
