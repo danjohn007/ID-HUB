@@ -53,9 +53,17 @@ class PushTransport implements Transport
         $report = Cache::get(static::reportKey($this->device->id), []);
         $key = self::REPORT_PATHS[$path] ?? null;
         $rows = $key ? ($report[$key] ?? []) : [];
-        if (isset($rows['.id']) || ($rows && ! array_is_list($rows))) {
+        // El agente envía la identidad como texto plano ([/system identity get name]).
+        if ($key === 'identity' && is_scalar($rows) && $rows !== '') {
+            $rows = [['name' => (string) $rows]];
+        }
+        // Un "print as-value" vacío puede serializarse como "" y uno de un solo registro como objeto.
+        if (! is_array($rows)) {
+            $rows = [];
+        } elseif ($rows && ! array_is_list($rows)) {
             $rows = [$rows];
         }
+        $rows = array_filter($rows, 'is_array');
 
         return array_values(array_filter($rows, function ($row) use ($where) {
             foreach ($where as $k => $v) {

@@ -154,6 +154,26 @@ class NetworkMonitoringTest extends TestCase
         $this->assertSame(['latency' => null, 'loss' => null, 'sent' => 0, 'received' => 0], MikroTikService::parsePing([['!type' => '!done']], 3));
     }
 
+    public function test_push_report_with_text_identity_and_empty_sections_is_readable(): void
+    {
+        // Reporte tal como lo serializa el agente: identity es texto, secciones vacías como "", un solo registro como objeto
+        $this->router->forceFill(['api_mode' => 'push'])->save();
+        Cache::put(PushTransport::reportKey($this->router->id), [
+            'identity' => 'MK-NORTE-1',
+            'resource' => ['cpu-load' => 0, 'total-memory' => 1000, 'free-memory' => 840, 'version' => '7.16', 'board-name' => 'hEX'],
+            'ppp_active' => '',
+            'ppp_secrets' => ['.id' => '*1', 'name' => 'cliente1', 'service' => 'pppoe'],
+            'dhcp_leases' => [],
+        ], now()->addHour());
+
+        $mt = MikroTikService::for($this->router);
+        $this->assertSame('MK-NORTE-1', $mt->test()['identity']);
+        $this->assertSame(16.0, $mt->resources()['memory']);
+        $this->assertSame([], $mt->transport()->print('/ppp/active'));
+        $this->assertSame('cliente1', $mt->transport()->print('/ppp/secret', ['service' => 'pppoe'])[0]['name']);
+        $this->assertSame([], $mt->transport()->print('/ip/dhcp-server/lease'));
+    }
+
     public function test_router_pings_devices_and_repeater_and_stores_latency_and_loss(): void
     {
         $repeater = Repeater::create(['code' => 'R-01', 'name' => 'Cerro', 'router_device_id' => $this->router->id, 'management_ip' => '10.0.1.2']);
