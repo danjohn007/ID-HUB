@@ -160,6 +160,9 @@ class PushTransport implements Transport
             return $v ? 'yes' : 'no';
         }
 
-        return '"'.str_replace(['\\', '"', '$'], ['\\\\', '\\"', '\\$'], (string) $v).'"';
+        // Cada comando ocupa una sola línea del script: los saltos de línea se escapan y otros caracteres de control se quitan
+        $s = str_replace(['\\', '"', '$', "\r", "\n", "\t"], ['\\\\', '\\"', '\\$', '\\r', '\\n', '\\t'], (string) $v);
+
+        return '"'.preg_replace('/[\x00-\x1F\x7F]/', '', $s).'"';
     }
 }

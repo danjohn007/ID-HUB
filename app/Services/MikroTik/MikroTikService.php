@@ -348,19 +348,24 @@ class MikroTikService
 
         if ($method === 'pppoe') {
             $user = $client->pppoe_user ?: $client->code;
-            $attrs = ['password' => (string) ($client->pppoe_password ?: $client->code), 'service' => 'pppoe', 'profile' => $this->profileFor($client->plan), 'comment' => $client->code];
-            if ($t->print('/ppp/secret', ['name' => $user]) || $this->isDeferred()) {
-                $this->isDeferred()
-                    ? $t->add('/ppp/secret', ['name' => $user] + $attrs)
-                    : $t->update('/ppp/secret', ['name' => $user], $attrs);
-            } else {
-                $t->add('/ppp/secret', ['name' => $user] + $attrs);
-            }
+            $this->upsert('/ppp/secret', ['name' => $user], ['password' => (string) ($client->pppoe_password ?: $client->code), 'service' => 'pppoe', 'profile' => $this->profileFor($client->plan), 'comment' => $client->code]);
         } elseif ($method === 'hotspot') {
             $user = $client->pppoe_user ?: $client->code;
-            $t->add('/ip/hotspot/user', ['name' => $user, 'password' => (string) ($client->pppoe_password ?: $client->code), 'comment' => $client->code]);
+            $this->upsert('/ip/hotspot/user', ['name' => $user], ['password' => (string) ($client->pppoe_password ?: $client->code), 'comment' => $client->code]);
         } elseif ($method === 'dhcp' && $client->ip_address && $client->mac_address) {
-            $t->add('/ip/dhcp-server/lease', ['address' => $client->ip_address, 'mac-address' => $client->mac_address, 'comment' => $client->code]);
+            $mac = strtoupper(str_replace('-', ':', trim($client->mac_address)));
+            $attrs = ['address' => $client->ip_address, 'comment' => $client->code];
+            if ($this->isDeferred()) {
+                // Solo la lease estática: las dinámicas no se pueden modificar
+                $t->update('/ip/dhcp-server/lease', ['mac-address' => $mac, 'dynamic' => false], $attrs);
+                $t->add('/ip/dhcp-server/lease', ['mac-address' => $mac] + $attrs);
+            } else {
+                $static = array_values(array_filter($t->print('/ip/dhcp-server/lease', ['mac-address' => $mac]),
+                    fn ($r) => ! in_array(strtolower((string) ($r['dynamic'] ?? '')), ['true', 'yes', '1'], true) && isset($r['.id'])));
+                $static
+                    ? $t->update('/ip/dhcp-server/lease', ['.id' => $static[0]['.id']], $attrs)
+                    : $t->add('/ip/dhcp-server/lease', ['mac-address' => $mac] + $attrs);
+            }
         }
 
         if (! $client->plan?->mikrotik_profile || $method !== 'pppoe') {
@@ -500,6 +505,24 @@ class MikroTikService
         }
 
         return "Cola {$name} = {$limit}";
+    }
+
+    /**
+     * Crea el registro $key de $path o actualiza sus atributos si ya existe.
+     * En modo push no se puede consultar antes: se encolan "set" y "add" y el agente,
+     * que ignora el error de cada línea, aplica el que corresponda.
+     */
+    protected function upsert(string $path, array $key, array $attrs): void
+    {
+        $t = $this->transport();
+        if ($this->isDeferred()) {
+            $t->update($path, $key, $attrs);
+            $t->add($path, $key + $attrs);
+        } elseif ($t->print($path, $key)) {
+            $t->update($path, $key, $attrs);
+        } else {
+            $t->add($path, $key + $attrs);
+        }
     }
 
     protected function mbps(float|string $v): string

@@ -174,6 +174,103 @@ class NetworkMonitoringTest extends TestCase
         $this->assertSame([], $mt->transport()->print('/ip/dhcp-server/lease'));
     }
 
+    public function test_push_provisioning_queues_set_and_add_so_existing_entries_are_updated(): void
+    {
+        $plan = Plan::create(['name' => 'Hogar 10', 'download_mbps' => 10, 'upload_mbps' => 2, 'price' => 300, 'mikrotik_profile' => 'plan-10']);
+        $this->router->forceFill(['api_mode' => 'push', 'service_method' => 'pppoe'])->save();
+        // Contraseña con salto de línea, comillas y $: no debe partir el comando ni inyectar otra línea
+        $client = Client::create(['code' => '5001', 'first_name' => 'Ana', 'plan_id' => $plan->id, 'pppoe_user' => 'ana', 'pppoe_password' => "clave\n/system reset\"\$x",
+            'ip_address' => '10.10.0.5', 'mac_address' => 'aa-bb-cc-dd-ee-01', 'router_device_id' => $this->router->id, 'service_status' => 'activo']);
+
+        MikroTikService::for($this->router)->provisionClient($client);
+        $script = PushTransport::pullScript($this->router);
+        $this->assertStringContainsString(':do { /ppp secret set [find where name="ana"] password="clave\n/system reset\"\$x" service="pppoe" profile="plan-10" comment="5001" } on-error={}', $script);
+        $this->assertStringContainsString(':do { /ppp secret add name="ana" password="clave\n/system reset\"\$x" service="pppoe" profile="plan-10" comment="5001" } on-error={}', $script);
+        foreach (array_filter(explode("\n", $script)) as $line) {
+            $this->assertMatchesRegularExpression('/^(# |:global |:do \{ .* \} on-error=\{\}$)/', $line);
+        }
+
+        $this->router->forceFill(['service_method' => 'hotspot'])->save();
+        MikroTikService::for($this->router)->provisionClient($client);
+        $script = PushTransport::pullScript($this->router);
+        $this->assertStringContainsString('/ip hotspot user set [find where name="ana"] password=', $script);
+        $this->assertStringContainsString('/ip hotspot user add name="ana" password=', $script);
+
+        $this->router->forceFill(['service_method' => 'dhcp'])->save();
+        MikroTikService::for($this->router)->provisionClient($client);
+        $script = PushTransport::pullScript($this->router);
+        $this->assertStringContainsString('/ip dhcp-server lease set [find where mac-address="AA:BB:CC:DD:EE:01" and dynamic=no] address="10.10.0.5" comment="5001"', $script);
+        $this->assertStringContainsString('/ip dhcp-server lease add mac-address="AA:BB:CC:DD:EE:01" address="10.10.0.5" comment="5001"', $script);
+    }
+
+    public function test_api_provisioning_updates_existing_hotspot_user_and_static_lease(): void
+    {
+        $fake = new class implements \App\Services\MikroTik\Transport
+        {
+            public array $rows = [];
+
+            public array $calls = [];
+
+            public function print(string $path, array $where = []): array
+            {
+                return array_values(array_filter($this->rows[$path] ?? [], function ($r) use ($where) {
+                    foreach ($where as $k => $v) {
+                        if ((string) ($r[$k] ?? '') !== (string) $v) {
+                            return false;
+                        }
+                    }
+
+                    return true;
+                }));
+            }
+
+            public function add(string $path, array $attributes): void
+            {
+                $this->calls[] = ['add', $path, $attributes];
+            }
+
+            public function update(string $path, array $where, array $attributes): int
+            {
+                $this->calls[] = ['set', $path, $where, $attributes];
+
+                return 1;
+            }
+
+            public function delete(string $path, array $where): int
+            {
+                return 1;
+            }
+
+            public function command(string $path, array $attributes = []): array
+            {
+                return [];
+            }
+
+            public function close(): void {}
+        };
+        $client = Client::create(['code' => '5002', 'first_name' => 'Luis', 'pppoe_user' => 'luis', 'pppoe_password' => 'nueva',
+            'ip_address' => '10.10.0.6', 'mac_address' => 'aa:bb:cc:dd:ee:02', 'router_device_id' => $this->router->id, 'service_status' => 'activo']);
+        $calls = fn (string $path) => array_values(array_filter($fake->calls, fn ($c) => $c[1] === $path));
+
+        // Usuario hotspot que ya existe: se actualiza en lugar de fallar con "ya existe"
+        $fake->rows['/ip/hotspot/user'] = [['.id' => '*1', 'name' => 'luis']];
+        $this->router->forceFill(['service_method' => 'hotspot'])->save();
+        MikroTikService::for($this->router)->setTransport($fake)->provisionClient($client);
+        $this->assertSame([['set', '/ip/hotspot/user', ['name' => 'luis'], ['password' => 'nueva', 'comment' => '5002']]], $calls('/ip/hotspot/user'));
+
+        // Solo hay lease dinámica: se crea la estática
+        $this->router->forceFill(['service_method' => 'dhcp'])->save();
+        $fake->rows['/ip/dhcp-server/lease'] = [['.id' => '*7', 'mac-address' => 'AA:BB:CC:DD:EE:02', 'dynamic' => 'true']];
+        MikroTikService::for($this->router)->setTransport($fake)->provisionClient($client);
+        $this->assertSame([['add', '/ip/dhcp-server/lease', ['mac-address' => 'AA:BB:CC:DD:EE:02', 'address' => '10.10.0.6', 'comment' => '5002']]], $calls('/ip/dhcp-server/lease'));
+
+        // Ya hay lease estática: se actualiza esa
+        $fake->calls = [];
+        $fake->rows['/ip/dhcp-server/lease'][] = ['.id' => '*8', 'mac-address' => 'AA:BB:CC:DD:EE:02', 'dynamic' => 'false'];
+        MikroTikService::for($this->router)->setTransport($fake)->provisionClient($client);
+        $this->assertSame([['set', '/ip/dhcp-server/lease', ['.id' => '*8'], ['address' => '10.10.0.6', 'comment' => '5002']]], $calls('/ip/dhcp-server/lease'));
+    }
+
     public function test_router_pings_devices_and_repeater_and_stores_latency_and_loss(): void
     {
         $repeater = Repeater::create(['code' => 'R-01', 'name' => 'Cerro', 'router_device_id' => $this->router->id, 'management_ip' => '10.0.1.2']);
